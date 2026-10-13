@@ -32,6 +32,7 @@ import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts
 import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
 import { Avatar } from "@/components/ui/avatar";
+import { accountAvatarSrc } from "@/lib/account-avatar";
 import { toUnicodeEmail } from "@/lib/idn";
 import { usePluginPages, pluginPageHref, isPluginPageActive } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
@@ -251,7 +252,7 @@ export function NavigationRail({
     return () => observer.disconnect();
   }, [orientation]);
   const router = useRouter();
-  const { appLogoLightUrl, appLogoDarkUrl } = useConfig();
+  const { appLogoLightUrl, appLogoDarkUrl, accountAvatarEnabled } = useConfig();
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const { supportsCalendar } = useCalendarStore(useShallow((state) => ({ supportsCalendar: state.supportsCalendar })));
   const client = useAuthStore((s) => s.client);
@@ -1114,6 +1115,7 @@ export function NavigationRail({
                   title={`${toUnicodeEmail(account.displayName || account.label)} (${toUnicodeEmail(account.email || account.username)})`}
                 >
                   <Avatar
+                    src={accountAvatarSrc(accountAvatarEnabled, account.cookieSlot)}
                     name={accountAvatarName(account, accounts)}
                     email={account.email || account.username}
                     size="sm"

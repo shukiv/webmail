@@ -21,6 +21,8 @@ import { useRouter } from "@/i18n/navigation";
 import { onRefusedLoginsChanged, siblingWaits, waitDate } from "@/lib/devices/wipe-state";
 import { Avatar } from "@/components/ui/avatar";
 import { BreakableAddress } from "@/components/ui/breakable-address";
+import { useConfig } from "@/hooks/use-config";
+import { accountAvatarSrc } from "@/lib/account-avatar";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
@@ -42,8 +44,10 @@ interface AccountSwitcherProps {
 }
 
 function AccountAvatar({ account, accounts, size = "sm" }: { account: AccountEntry; accounts: AccountEntry[]; size?: "sm" | "md" | "xl" }) {
+  const { accountAvatarEnabled } = useConfig();
   return (
     <Avatar
+      src={accountAvatarSrc(accountAvatarEnabled, account.cookieSlot)}
       name={accountAvatarName(account, accounts)}
       email={account.email || account.username}
       size="sm"

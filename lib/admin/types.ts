@@ -593,10 +593,17 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // files replace the shipped blank templates or add formats.
   wopiNewFileFormats: { envVar: 'WOPI_NEW_FILE_FORMATS', type: 'string', defaultValue: '' },
   wopiTemplateDir: { envVar: 'WOPI_TEMPLATE_DIR', type: 'string', defaultValue: '' },
+  // The signed-in account's own picture, from a service that knows it (a
+  // hosting panel, a directory). Empty = feature off. The webmail POSTs
+  // {"email": "<the signed-in address>"} there, server to server, with
+  // `Authorization: Bearer <accountAvatarKey>`, and shows a PNG, JPEG, GIF
+  // or WebP it answers with; any other answer leaves the usual avatar.
+  accountAvatarUrl: { envVar: 'ACCOUNT_AVATAR_URL', type: 'url', defaultValue: '' },
+  accountAvatarKey: { envVar: 'ACCOUNT_AVATAR_KEY', fileEnvVar: 'ACCOUNT_AVATAR_KEY_FILE', fileKey: 'accountAvatarKeyFile', type: 'string', defaultValue: '' },
 };
 
 /** Keys that should never be exposed to the client config endpoint */
-export const SENSITIVE_CONFIG_KEYS = new Set(['oauthClientSecret', 'sessionSecret', 'loginGrantSecret']);
+export const SENSITIVE_CONFIG_KEYS = new Set(['oauthClientSecret', 'sessionSecret', 'loginGrantSecret', 'accountAvatarKey']);
 
 /** Admin session cookie name */
 export const ADMIN_SESSION_COOKIE = 'admin_session';

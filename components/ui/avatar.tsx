@@ -264,6 +264,8 @@ interface AvatarProps {
    * every source but a contact photo.
    */
   brandDomain?: string;
+  /** An image that comes before every other source, such as the signed-in account's own picture (/api/account-avatar). When it fails to load, the other sources are tried. */
+  src?: string;
 }
 
 /**
@@ -278,8 +280,11 @@ function initialsColor(background: string): string {
   return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
 }
 
-export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain }: AvatarProps) {
+export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain, src }: AvatarProps) {
   const [imgError, setImgError] = useQuietState(false);
+  // Image URLs that failed to load here (the given src): each is skipped, so a
+  // broken one falls through to the next source, then to the initials.
+  const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
   // The BIMI logo of this domain answered with no logo (or didn't load).
   const [failedBrand, setFailedBrand] = useQuietState<string | null>(null);
   const [pluginAvatarUrl, setPluginAvatarUrl] = useQuietState<string | null>(null);
@@ -330,6 +335,12 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     setFailedBrand(null);
   }, [faviconRefreshedAt, setFailedBrand, setImgError]);
 
+  // Another address (or picture) gets every source tried again.
+  useEffect(() => {
+    setFailedUrls((prev) => (prev.size ? new Set() : prev));
+    setImgError(false);
+  }, [email, src, setImgError]);
+
   const domain = email?.split("@")[1]?.toLowerCase();
   // Use root domain for favicon lookups (e.g. newsletter.example.com → example.com)
   const faviconDomain = domain ? getRootDomain(domain) : undefined;
@@ -353,7 +364,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showFavicon =
     !IS_LITE && senderFaviconsAllowed() && !disableFavicon && senderFavicons && faviconDomain && !PERSONAL_DOMAINS.has(faviconDomain) && !imgError && !domainFailed;
 
-  // Priority: contact photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
+  // Priority: given src > contact photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
   const customAvatar = devMode && email && sampleAvatarsAllowed() ? CUSTOM_AVATARS[email.toLowerCase()] : null;
   // Gravatar and the like are outside hosts: initials instead in the no-third-party mode.
   const pluginAvatar = pluginAvatarFailed || !avatarUrlAllowed(pluginAvatarUrl) ? null : pluginAvatarUrl;
@@ -363,13 +374,18 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showBrand =
     !IS_LITE && senderFaviconsAllowed() && senderFavicons && !!brandDomain && domain === brandDomain && brandDomain !== failedBrand && !failedBrandDomains.has(brandDomain);
   const brandSrc = showBrand ? withBasePath(`/api/bimi?domain=${encodeURIComponent(brandDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
-  const photoSrc = resolvedContactPhoto || brandSrc || pluginAvatar || customAvatar || profilePic || null;
+  const ownSrc = src && !failedUrls.has(src) ? src : null;
+  const photoSrc = ownSrc || resolvedContactPhoto || brandSrc || pluginAvatar || customAvatar || profilePic || null;
   const faviconSrc = !imgError && !domainFailed && showFavicon ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const imgSrc = disableImages ? null : (photoSrc || faviconSrc);
   const isFavicon = imgSrc !== null && imgSrc === faviconSrc;
   const isBrand = imgSrc !== null && imgSrc === brandSrc;
 
   const handleImgError = useCallback(() => {
+    if (src && imgSrc === src) {
+      setFailedUrls((prev) => new Set(prev).add(src));
+      return;
+    }
     if (resolvedContactPhoto && imgSrc === resolvedContactPhoto) {
       setFailedContactPhoto(resolvedContactPhoto);
       return;
@@ -389,7 +405,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (faviconDomain && !resolvedContactPhoto && !pluginAvatar && !customAvatar && !profilePic) {
       failedFaviconDomains.add(faviconDomain);
     }
-  }, [imgSrc, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setPluginAvatarFailed]);
+  }, [imgSrc, src, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setPluginAvatarFailed]);
 
   const initialsBackground = fallbackColor ?? accountColor ?? avatarColor(name, email);
 
