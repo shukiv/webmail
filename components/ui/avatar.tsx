@@ -221,6 +221,8 @@ interface AvatarProps {
   title?: string | null;
   /** Prefer shared contact cards over personal ones when resolving an email's photo. */
   preferSharedContact?: boolean;
+  /** An image that comes before every other source, such as the signed-in account's own picture (/api/account-avatar). When it fails to load, the other sources are tried. */
+  src?: string;
 }
 
 /**
@@ -235,8 +237,11 @@ function initialsColor(background: string): string {
   return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
 }
 
-export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain, title, preferSharedContact = false }: AvatarProps) {
+export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain, title, preferSharedContact = false, src }: AvatarProps) {
   const [imgError, setImgError] = useQuietState(false);
+  // Image URLs that failed to load here (the given src): each is skipped, so a
+  // broken one falls through to the next source, then to the initials.
+  const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
   // The BIMI logo of this domain answered with no logo (or didn't load).
   const [failedBrand, setFailedBrand] = useQuietState<string | null>(null);
   // A plugin's picture (Gravatar and the like): remembered, asked for while
@@ -300,6 +305,12 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     setFailedBrand(null);
   }, [faviconRefreshedAt, setFailedBrand, setImgError]);
 
+  // Another address (or picture) gets every source tried again.
+  useEffect(() => {
+    setFailedUrls((prev) => (prev.size ? new Set() : prev));
+    setImgError(false);
+  }, [email, src, setImgError]);
+
   const domain = email?.split("@")[1]?.toLowerCase();
   // Use root domain for favicon lookups (e.g. newsletter.example.com → example.com)
   const faviconDomain = domain ? getRootDomain(domain) : undefined;
@@ -323,7 +334,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showFavicon =
     !IS_LITE && senderIconsMayLoad() && !disableFavicon && senderFavicons && faviconDomain && !PERSONAL_DOMAINS.has(faviconDomain) && !imgError && !domainFailed;
 
-  // Priority: contact photo > identity provider photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
+  // Priority: given src (the account's own picture) > contact photo > identity provider photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
   // The user's own contact card photo stays first: it is the one they chose here.
   const resolvedAccountPicture = accountPicture && accountPicture !== failedAccountPicture && avatarUrlAllowed(accountPicture) ? accountPicture : null;
   const customAvatar = devMode && email && sampleAvatarsAllowed() ? CUSTOM_AVATARS[email.toLowerCase()] : null;
@@ -335,7 +346,8 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showBrand =
     !IS_LITE && senderIconsMayLoad() && senderFavicons && !!brandDomain && domain === brandDomain && brandDomain !== failedBrand && !failedBrandDomains.has(brandDomain);
   const brandSrc = showBrand ? withBasePath(`/api/bimi?domain=${encodeURIComponent(brandDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
-  const photoSrc = resolvedContactPhoto || sharedStandIn || resolvedAccountPicture || brandSrc || pluginAvatar || customAvatar || profilePic || null;
+  const ownSrc = src && !failedUrls.has(src) ? src : null;
+  const photoSrc = ownSrc || resolvedContactPhoto || sharedStandIn || resolvedAccountPicture || brandSrc || pluginAvatar || customAvatar || profilePic || null;
   const faviconSrc = !imgError && !domainFailed && showFavicon ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const imgSrc = disableImages ? null : (photoSrc || faviconSrc);
   const isFavicon = imgSrc !== null && imgSrc === faviconSrc;
@@ -344,6 +356,10 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   // `noIcon`: the server answered its "no icon" placeholder, which later
   // visits may skip too; any other failure counts for this tab only.
   const handleImgError = useCallback((noIcon = false) => {
+    if (src && imgSrc === src) {
+      setFailedUrls((prev) => new Set(prev).add(src));
+      return;
+    }
     if (resolvedContactPhoto && imgSrc === resolvedContactPhoto) {
       setFailedContactPhoto(resolvedContactPhoto);
       return;
@@ -372,7 +388,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (faviconDomain && isFavicon) {
       failedFaviconDomains.add(faviconDomain, noIcon);
     }
-  }, [imgSrc, pluginAvatar, faviconDomain, isFavicon, resolvedContactPhoto, sharedStandIn, pictureLogin, sharedEmail, resolvedAccountPicture, brandSrc, brandDomain, setFailedBrand, setImgError, setFailedPluginAvatar, setFailedAccountPicture]);
+  }, [imgSrc, src, pluginAvatar, faviconDomain, isFavicon, resolvedContactPhoto, sharedStandIn, pictureLogin, sharedEmail, resolvedAccountPicture, brandSrc, brandDomain, setFailedBrand, setImgError, setFailedPluginAvatar, setFailedAccountPicture]);
 
   // A sender icon is drawn only once it loaded and is a real icon: until
   // then the initials show, never an empty white circle. Other pictures

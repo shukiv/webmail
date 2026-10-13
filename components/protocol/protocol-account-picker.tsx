@@ -11,6 +11,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { useId } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ModalWindow } from "@/components/ui/dialog-surface";
+import { useConfig } from "@/hooks/use-config";
+import { accountAvatarSrc } from "@/lib/account-avatar";
 
 type ProtocolAccountPickerProps = {
   accounts: AccountEntry[];
@@ -42,6 +44,7 @@ export function ProtocolAccountPicker({
 }: ProtocolAccountPickerProps) {
   const t = useTranslations("protocol_handlers");
   const tCommon = useTranslations("common");
+  const { accountAvatarEnabled } = useConfig();
   const details = operation
     ? kind === "mailto"
       ? [
@@ -135,6 +138,7 @@ export function ProtocolAccountPicker({
                   )}
                 >
                   <Avatar
+                    src={accountAvatarSrc(accountAvatarEnabled, account.cookieSlot)}
                     name={account.displayName || account.label}
                     email={account.email || account.username}
                     size="md"

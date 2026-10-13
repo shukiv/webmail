@@ -12,6 +12,7 @@ import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts
 import { toUnicodeEmail } from "@/lib/idn";
 import { Avatar } from "@/components/ui/avatar";
 import { accountAvatarName, getMaxAccounts } from "@/lib/account-utils";
+import { accountAvatarSrc } from "@/lib/account-avatar";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
 import { type AccountEntry } from "@/stores/account-store";
@@ -23,6 +24,8 @@ import { type AuthState } from "@/stores/auth/types";
 import { type useTranslations } from "next-intl";
 
 export interface RailFooterProps {
+  /** The deployment serves accounts' own pictures (/api/account-avatar). */
+  accountAvatarEnabled?: boolean;
   accounts: AccountEntry[];
   activeAccountId: string | null;
   activeAppId?: string | null;
@@ -57,7 +60,7 @@ export interface RailFooterProps {
 
 /** The rail's footer: admin, settings, help, accessibility, storage, the accounts and sign out. */
 export function renderRailFooter({
-  accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
+  accountAvatarEnabled, accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
   logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota, quotaHeld, quotaUsagePercent,
   router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList, showShortcutsModal, simpleMode,
   switchAccount, t, updateImportant, updateLabel,
@@ -194,6 +197,7 @@ export function renderRailFooter({
                 title={`${toUnicodeEmail(account.displayName || account.label)} (${toUnicodeEmail(account.email || account.username)})`}
               >
                 <Avatar
+                  src={accountAvatarSrc(!!accountAvatarEnabled, account.cookieSlot)}
                   name={accountAvatarName(account, accounts)}
                   email={account.email || account.username}
                   size="sm"

@@ -120,7 +120,7 @@ export function NavigationRail({
     return () => observer.disconnect();
   }, [orientation]);
   const router = useRouter();
-  const { appLogoLightUrl, appLogoDarkUrl, isLoading: configLoading } = useConfig();
+  const { appLogoLightUrl, appLogoDarkUrl, isLoading: configLoading, accountAvatarEnabled } = useConfig();
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const client = useAuthStore((s) => s.client);
   const railHints = adminActive && !client && (!!onLogout || !!onCompose) ? readRailHints() : null;
@@ -454,7 +454,7 @@ export function NavigationRail({
 
       {/* Footer: Admin + Settings + Help + Storage Quota + Sign Out + Push Status */}
       {renderRailFooter({
-        accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive,
+        accountAvatarEnabled, accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive,
         isStalwartAdmin: isStalwartAdmin || adminHeld, quotaHeld,
         logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota,
         quotaUsagePercent, router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList,
