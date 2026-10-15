@@ -14,6 +14,7 @@ import { useContactPhotoSrc } from "@/hooks/use-contact-photo";
 import { avatarHooks } from "@/lib/plugin-hooks";
 import { withBasePath } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
+import { knownSenderAvatar, senderAvatar } from "@/lib/sender-avatar";
 import { avatarUrlAllowed, sampleAvatarsAllowed, senderFaviconsAllowed } from "@/lib/outgoing-hosts";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { useFaviconRefreshStore, failedFaviconDomains, failedBrandDomains } from "@/stores/favicon-refresh-store";
@@ -302,9 +303,32 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (!key) return undefined;
     return s.accounts.find((a) => (a.email || a.username || "").trim().toLowerCase() === key)?.avatarColor;
   });
-  const { devMode } = useConfig();
+  const { devMode, senderAvatarEnabled } = useConfig();
   // Re-render when the config arrives: until then nothing outside is asked (#903).
   useNoThirdPartyTraffic();
+  // A sender's picture from the server's avatar service (/api/sender-avatars).
+  // Not asked for when src is given: that is the account's own picture.
+  const askSender = !IS_LITE && senderAvatarEnabled && !disableImages && !src && !!email;
+  // The answer, with the address it is for, so another sender's picture is never shown.
+  const [askedPic, setAskedPic] = useState<{ email: string; pic: string | null | undefined }>(() => ({
+    email: email ?? "",
+    pic: askSender ? knownSenderAvatar(email!) : null,
+  }));
+  // undefined while the ask is out.
+  const senderPic = !askSender ? null : askedPic.email === email ? askedPic.pic : undefined;
+
+  useEffect(() => {
+    if (!askSender || !email) return;
+    const known = knownSenderAvatar(email);
+    setAskedPic({ email, pic: known });
+    if (known !== undefined) return;
+    let cancelled = false;
+    senderAvatar(email).then(
+      (pic) => { if (!cancelled) setAskedPic({ email, pic }); },
+      () => { if (!cancelled) setAskedPic({ email, pic: null }); },
+    );
+    return () => { cancelled = true; };
+  }, [askSender, email]);
 
   // Ask plugins (e.g. Gravatar) to resolve an avatar URL for this email address.
   // Runs whenever email or name changes; resets plugin avatar state on each change.
@@ -364,7 +388,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showFavicon =
     !IS_LITE && senderFaviconsAllowed() && !disableFavicon && senderFavicons && faviconDomain && !PERSONAL_DOMAINS.has(faviconDomain) && !imgError && !domainFailed;
 
-  // Priority: given src > contact photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
+  // Priority: given src > contact photo > BIMI logo > sender picture > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
   const customAvatar = devMode && email && sampleAvatarsAllowed() ? CUSTOM_AVATARS[email.toLowerCase()] : null;
   // Gravatar and the like are outside hosts: initials instead in the no-third-party mode.
   const pluginAvatar = pluginAvatarFailed || !avatarUrlAllowed(pluginAvatarUrl) ? null : pluginAvatarUrl;
@@ -375,8 +399,10 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     !IS_LITE && senderFaviconsAllowed() && senderFavicons && !!brandDomain && domain === brandDomain && brandDomain !== failedBrand && !failedBrandDomains.has(brandDomain);
   const brandSrc = showBrand ? withBasePath(`/api/bimi?domain=${encodeURIComponent(brandDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const ownSrc = src && !failedUrls.has(src) ? src : null;
-  const photoSrc = ownSrc || resolvedContactPhoto || brandSrc || pluginAvatar || customAvatar || profilePic || null;
-  const faviconSrc = !imgError && !domainFailed && showFavicon ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
+  const senderSrc = senderPic && !failedUrls.has(senderPic) ? senderPic : null;
+  const photoSrc = ownSrc || resolvedContactPhoto || brandSrc || senderSrc || pluginAvatar || customAvatar || profilePic || null;
+  // The favicon waits for the sender picture's answer, so a sender who has a picture does not show their domain's icon first.
+  const faviconSrc = !imgError && !domainFailed && showFavicon && senderPic !== undefined ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const imgSrc = disableImages ? null : (photoSrc || faviconSrc);
   const isFavicon = imgSrc !== null && imgSrc === faviconSrc;
   const isBrand = imgSrc !== null && imgSrc === brandSrc;
@@ -384,6 +410,10 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const handleImgError = useCallback(() => {
     if (src && imgSrc === src) {
       setFailedUrls((prev) => new Set(prev).add(src));
+      return;
+    }
+    if (senderPic && imgSrc === senderPic) {
+      setFailedUrls((prev) => new Set(prev).add(senderPic));
       return;
     }
     if (resolvedContactPhoto && imgSrc === resolvedContactPhoto) {
@@ -405,7 +435,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (faviconDomain && !resolvedContactPhoto && !pluginAvatar && !customAvatar && !profilePic) {
       failedFaviconDomains.add(faviconDomain);
     }
-  }, [imgSrc, src, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setPluginAvatarFailed]);
+  }, [imgSrc, src, senderPic, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setPluginAvatarFailed]);
 
   const initialsBackground = fallbackColor ?? accountColor ?? avatarColor(name, email);
 
