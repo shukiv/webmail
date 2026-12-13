@@ -242,7 +242,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const [imgError, setImgError] = useQuietState(false);
   // Image URLs that failed to load here (the given src): each is skipped, so a
   // broken one falls through to the next source, then to the initials.
-  const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
+  const [failedUrls, setFailedUrls] = useQuietState<ReadonlySet<string>>(() => new Set());
   // The BIMI logo of this domain answered with no logo (or didn't load).
   const [failedBrand, setFailedBrand] = useQuietState<string | null>(null);
   // A plugin's picture (Gravatar and the like): remembered, asked for while
@@ -275,7 +275,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   // Not asked for when src is given: that is the account's own picture.
   const askSender = !IS_LITE && senderAvatarEnabled && !disableImages && !src && !!email;
   // The answer, with the address it is for, so another sender's picture is never shown.
-  const [askedPic, setAskedPic] = useState<{ email: string; pic: string | null | undefined }>(() => ({
+  const [askedPic, setAskedPic] = useQuietState<{ email: string; pic: string | null | undefined }>(() => ({
     email: email ?? "",
     pic: askSender ? knownSenderAvatar(email!) : null,
   }));
@@ -285,7 +285,8 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   useEffect(() => {
     if (!askSender || !email) return;
     const known = knownSenderAvatar(email);
-    setAskedPic({ email, pic: known });
+    // Unchanged answer, same object: a mount does not cost another render pass.
+    setAskedPic((prev) => (prev.email === email && prev.pic === known ? prev : { email, pic: known }));
     if (known !== undefined) return;
     let cancelled = false;
     senderAvatar(email).then(
@@ -293,7 +294,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
       () => { if (!cancelled) setAskedPic({ email, pic: null }); },
     );
     return () => { cancelled = true; };
-  }, [askSender, email]);
+  }, [askSender, email, setAskedPic]);
 
   // The caller's contact photo, else the photo of a contact with this address.
   const photoRef = useMemo(() => {
@@ -333,7 +334,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   useEffect(() => {
     setFailedUrls((prev) => (prev.size ? new Set() : prev));
     setImgError(false);
-  }, [email, src, setImgError]);
+  }, [email, src, setFailedUrls, setImgError]);
 
   const domain = email?.split("@")[1]?.toLowerCase();
   // Use root domain for favicon lookups (e.g. newsletter.example.com → example.com)
@@ -418,7 +419,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (faviconDomain && isFavicon) {
       failedFaviconDomains.add(faviconDomain, noIcon);
     }
-  }, [imgSrc, src, senderPic, pluginAvatar, faviconDomain, isFavicon, resolvedContactPhoto, sharedStandIn, pictureLogin, sharedEmail, resolvedAccountPicture, brandSrc, brandDomain, setFailedBrand, setImgError, setFailedPluginAvatar, setFailedAccountPicture]);
+  }, [imgSrc, src, senderPic, setFailedUrls, pluginAvatar, faviconDomain, isFavicon, resolvedContactPhoto, sharedStandIn, pictureLogin, sharedEmail, resolvedAccountPicture, brandSrc, brandDomain, setFailedBrand, setImgError, setFailedPluginAvatar, setFailedAccountPicture]);
 
   // A sender icon is drawn only once it loaded and is a real icon: until
   // then the initials show, never an empty white circle. Other pictures
