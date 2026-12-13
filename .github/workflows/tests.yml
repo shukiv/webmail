@@ -82,7 +82,11 @@ jobs:
           node scripts/check-run-expressions.mjs --self-test
           node scripts/check-run-expressions.mjs .
 
+      # tsc needs about 4.1 GB on its own (Node's default limit here), so it
+      # gets more room; the runner has 16 GB.
       - name: Typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npm run typecheck
 
       - name: Lint
