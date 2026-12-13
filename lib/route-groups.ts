@@ -10,10 +10,10 @@
 
 /** The folders under app/api. */
 export const API_GROUPS: readonly string[] = [
-  'account', 'account-archive', 'admin', 'auth', 'bimi', 'booking-pages', 'caldav', 'config',
+  'account', 'account-archive', 'account-avatar', 'admin', 'auth', 'bimi', 'booking-pages', 'caldav', 'config',
   'connector', 'dev-jmap', 'devices', 'errors', 'favicon', 'fetch-ical', 'health', 'meeting-polls', 'metrics', 'notification-badge',
   'offline', 'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey',
-  'plugins', 'push', 'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system',
+  'plugins', 'push', 'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'sender-avatars', 'settings', 'setup', 'system',
   'translate', 'version', 'webdav', 'wkd-lookup', 'wopi',
 ];
 
